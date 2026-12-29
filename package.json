@@ -1,0 +1,32 @@
+{
+  "name": "celltrace",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloud Dynasty · CellTrace — Zero-Knowledge Cryptographic Ledger for EV Battery Reverse Logistics Compliance",
+  "author": "Cloud Dynasty",
+  "license": "Proprietary",
+  "scripts": {
+    "dev": "tsx server.ts",
+    "build": "vite build",
+    "start": "tsx server.ts",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.4",
+    "@types/express": "^5.0.1",
+    "@types/node": "^22.15.3",
+    "@types/react": "^18.3.20",
+    "@types/react-dom": "^18.3.6",
+    "@vitejs/plugin-react": "^4.4.1",
+    "tailwindcss": "^4.1.4",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}
