@@ -1,0 +1,20 @@
+[package]
+name = "celltrace"
+version = "0.1.0"
+edition = "2021"
+authors = ["Cloud Dynasty"]
+description = "CellTrace"
+license = "Proprietary"
+
+[dependencies]
+serde = { version = "1.0.152", features = ["derive"] }
+serde_json = "1.0.91"
+sha2 = "0.10.6"
+hmac = "0.12.1"
+chrono = { version = "0.4.24", features = ["serde"] }
+hex = "0.4.3"
+thiserror = "1.0.40"
+anyhow = "1.0.70"
+
+[dev-dependencies]
+tempfile = "3.5.0"
