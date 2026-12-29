@@ -1,1 +1,226 @@
 @import "tailwindcss";
+
+:root {
+  /* Core */
+  --cd-black: #030509;
+  --cd-midnight: #080f1d;
+  --cd-surface: #101827;
+
+  /* Typography */
+  --cd-ivory: #f4f3ef;
+  --cd-muted: #929cab;
+  --cd-silver: #d9e0e8;
+
+  /* Accents */
+  --cd-platinum: #aab7c8;
+  --cd-gold: #c8a96b;
+  --cd-blue: #315d91;
+  --cd-violet: #6550a0;
+
+  /* Borders */
+  --cd-border: #252f3d;
+
+  /* Fonts */
+  --cd-heading: "Cormorant Garamond", Georgia, serif;
+  --cd-display: "Instrument Serif", Georgia, serif;
+  --cd-body: "Manrope", system-ui, -apple-system, sans-serif;
+  --cd-nav: "Space Grotesk", system-ui, sans-serif;
+  --cd-label: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Layout */
+  --cd-radius: 14px;
+  --cd-section-space: 120px;
+  --cd-container: 1440px;
+
+  /* Effects */
+  --cd-transition: 400ms ease;
+  --cd-shadow: 0 20px 60px #00000055;
+}
+
+@theme {
+  --font-heading: "Cormorant Garamond", Georgia, serif;
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-editorial: "Instrument Serif", Georgia, serif;
+  --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
+  --font-nav: "Space Grotesk", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    background-color: var(--cd-black);
+    color: var(--cd-silver);
+    font-family: var(--cd-body);
+    -webkit-font-smoothing: antialiased;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--cd-black);
+    color: var(--cd-silver);
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--cd-heading);
+    text-wrap: balance;
+    letter-spacing: -0.01em;
+  }
+
+  input,
+  select,
+  textarea {
+    font-family: var(--cd-body);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Signature Cloud Dynasty midnight glass surface */
+.cd-glass {
+  background: linear-gradient(180deg, rgba(16, 24, 39, 0.78) 0%, rgba(8, 15, 29, 0.84) 100%);
+  border: 1px solid var(--cd-border);
+  border-radius: var(--cd-radius);
+  box-shadow: var(--cd-shadow);
+  backdrop-filter: blur(12px);
+}
+
+/* Flat hairline structural surface (single elevation for tables/consoles) */
+.cd-panel {
+  background-color: rgba(16, 24, 39, 0.72);
+  border: 1px solid var(--cd-border);
+  border-radius: var(--cd-radius);
+}
+
+/* Subtle metallic gradient outline button with light-sweep hover */
+.cd-btn-metallic {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid rgba(200, 169, 107, 0.65);
+  background: linear-gradient(135deg, rgba(200, 169, 107, 0.14) 0%, rgba(8, 15, 29, 0.85) 55%, rgba(49, 93, 145, 0.16) 100%);
+  color: var(--cd-ivory);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease, background-color 180ms ease;
+}
+
+.cd-btn-metallic::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 20%, rgba(244, 243, 239, 0.22) 50%, transparent 80%);
+  transform: translateX(-110%);
+  transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.cd-btn-metallic:hover:not(:disabled) {
+  border-color: rgba(244, 243, 239, 0.78);
+  transform: translateY(-1px);
+}
+
+.cd-btn-metallic:hover:not(:disabled)::after {
+  transform: translateX(110%);
+}
+
+/* Solid gold primary button for high-clarity workspace actions */
+.cd-btn-gold {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #d7bd84 0%, #c8a96b 60%, #b18f4f 100%);
+  color: #030509;
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms ease;
+}
+
+.cd-btn-gold:hover:not(:disabled) {
+  transform: translateY(-1px);
+  opacity: 0.94;
+}
+
+/* Quiet platinum outline control */
+.cd-btn-platinum {
+  border-radius: 10px;
+  border: 1px solid var(--cd-border);
+  background-color: rgba(8, 15, 29, 0.75);
+  color: var(--cd-silver);
+  transition: border-color 180ms ease, color 180ms ease, background-color 180ms ease;
+}
+
+.cd-btn-platinum:hover:not(:disabled) {
+  border-color: var(--cd-platinum);
+  color: var(--cd-ivory);
+  background-color: rgba(16, 24, 39, 0.95);
+}
+
+/* Restrained cosmic background depth — compositor only */
+.cd-cosmos {
+  background:
+    radial-gradient(ellipse 68% 48% at 18% 0%, rgba(49, 93, 145, 0.14) 0%, transparent 65%),
+    radial-gradient(ellipse 52% 42% at 84% 8%, rgba(101, 80, 160, 0.10) 0%, transparent 62%),
+    radial-gradient(ellipse 46% 32% at 50% 0%, rgba(200, 169, 107, 0.05) 0%, transparent 60%),
+    linear-gradient(180deg, #030509 0%, #080f1d 42%, #030509 100%);
+}
+
+@keyframes cd-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(0, -14px, 0) scale(1.03);
+    opacity: 0.75;
+  }
+}
+
+.cd-celestial-aura {
+  animation: cd-drift 18s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes cd-reveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.cd-fade-in {
+  animation: cd-reveal 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes cd-orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.cd-emblem-orbit {
+  transform-origin: center;
+  animation: cd-orbit 48s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

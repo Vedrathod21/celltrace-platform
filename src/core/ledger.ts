@@ -86,6 +86,18 @@ export interface SerializedBlock {
   hash: string;
 }
 
+export interface MerkleProofStep {
+  sibling: string;
+  position: 'left' | 'right';
+}
+
+export interface MerkleProof {
+  leaf_hash: string;
+  entry_index: number;
+  merkle_root: string;
+  steps: MerkleProofStep[];
+}
+
 export class Block {
   public height: number;
   public timestamp: string;
@@ -107,26 +119,85 @@ export class Block {
     this.merkle_root = merkle_root;
   }
 
+  private static hashLeaf(entryHashHex: string): string {
+    return createHash('sha256')
+      .update(Buffer.from([0x00]))
+      .update(entryHashHex, 'utf8')
+      .digest('hex');
+  }
+
+  private static hashNode(leftHex: string, rightHex: string): string {
+    return createHash('sha256')
+      .update(Buffer.from([0x01]))
+      .update(leftHex, 'utf8')
+      .update(rightHex, 'utf8')
+      .digest('hex');
+  }
+
   static computeMerkleRoot(entries: LedgerEntry[]): string {
     if (entries.length === 0) {
       return createHash('sha256').update('empty').digest('hex');
     }
-    let hashes = entries.map((e) => e.hash());
+    let hashes = entries.map((e) => Block.hashLeaf(e.hash()));
     while (hashes.length > 1) {
       const next: string[] = [];
       for (let i = 0; i < hashes.length; i += 2) {
         const left = hashes[i];
         const right = i + 1 < hashes.length ? hashes[i + 1] : hashes[i];
-        next.push(
-          createHash('sha256')
-            .update(left, 'utf8')
-            .update(right, 'utf8')
-            .digest('hex')
-        );
+        next.push(Block.hashNode(left, right));
       }
       hashes = next;
     }
     return hashes[0];
+  }
+
+  public generateMerkleProof(entryIndexInBlock: number): MerkleProof {
+    if (entryIndexInBlock < 0 || entryIndexInBlock >= this.entries.length) {
+      throw CellTraceError.ledgerIntegrity(
+        `entry index ${entryIndexInBlock} out of range for block ${this.height}`
+      );
+    }
+    let level = this.entries.map((e) => Block.hashLeaf(e.hash()));
+    const leafHash = level[entryIndexInBlock];
+    let idx = entryIndexInBlock;
+    const steps: MerkleProofStep[] = [];
+
+    while (level.length > 1) {
+      const isRight = idx % 2 === 1;
+      const siblingIdx = isRight ? idx - 1 : idx + 1;
+      const sibling = siblingIdx < level.length ? level[siblingIdx] : level[idx];
+      steps.push({ sibling, position: isRight ? 'left' : 'right' });
+
+      const next: string[] = [];
+      for (let i = 0; i < level.length; i += 2) {
+        const left = level[i];
+        const right = i + 1 < level.length ? level[i + 1] : level[i];
+        next.push(Block.hashNode(left, right));
+      }
+      level = next;
+      idx = Math.floor(idx / 2);
+    }
+
+    return {
+      leaf_hash: leafHash,
+      entry_index: entryIndexInBlock,
+      merkle_root: this.merkle_root,
+      steps,
+    };
+  }
+
+  static verifyMerkleProof(proof: MerkleProof): boolean {
+    if (!/^[a-f0-9]{64}$/i.test(proof.leaf_hash) || !/^[a-f0-9]{64}$/i.test(proof.merkle_root)) {
+      return false;
+    }
+    let current = proof.leaf_hash;
+    for (const step of proof.steps) {
+      if (!/^[a-f0-9]{64}$/i.test(step.sibling)) return false;
+      const left = step.position === 'left' ? step.sibling : current;
+      const right = step.position === 'right' ? step.sibling : current;
+      current = Block.hashNode(left, right);
+    }
+    return current === proof.merkle_root;
   }
 
   public hash(): string {
@@ -156,6 +227,7 @@ export class Ledger {
   public chain: Block[];
   public pending: LedgerEntry[];
   public network_id: string;
+  private seenNonces: Set<string>;
 
   constructor(networkId: string) {
     const genesis = new Block(
@@ -168,6 +240,7 @@ export class Ledger {
     this.chain = [genesis];
     this.pending = [];
     this.network_id = networkId;
+    this.seenNonces = new Set();
   }
 
   private nextIndex(): number {
@@ -182,6 +255,14 @@ export class Ledger {
 
   public addCustodyProof(proof: CustodyProof): void {
     proof.verify();
+    if (proof.nonce) {
+      if (this.seenNonces.has(proof.nonce)) {
+        throw CellTraceError.ledgerIntegrity(
+          `replay detected: duplicate custody proof nonce ${proof.nonce}`
+        );
+      }
+      this.seenNonces.add(proof.nonce);
+    }
     const dataHash = proof.hash();
     const prevHash =
       this.pending.length > 0
@@ -200,6 +281,7 @@ export class Ledger {
   }
 
   public addManifest(manifest: TransportManifest): void {
+    manifest.verifyAll();
     const dataHash = manifest.hash();
     const prevHash =
       this.pending.length > 0
@@ -231,13 +313,97 @@ export class Ledger {
     return block;
   }
 
+  public getMerkleProofForGlobalIndex(globalIndex: number): {
+    block_height: number;
+    entry_index_in_block: number;
+    proof: MerkleProof;
+    verified: boolean;
+  } {
+    for (const block of this.chain) {
+      const idx = block.entries.findIndex((e) => e.index === globalIndex);
+      if (idx !== -1) {
+        const proof = block.generateMerkleProof(idx);
+        return {
+          block_height: block.height,
+          entry_index_in_block: idx,
+          proof,
+          verified: Block.verifyMerkleProof(proof),
+        };
+      }
+    }
+    throw CellTraceError.ledgerIntegrity(
+      `committed entry index ${globalIndex} not found`
+    );
+  }
+
+  public findAllEntriesByBatteryId(batteryId: string): Array<{
+    block_height: number;
+    entry: LedgerEntry;
+    merkle_proof: MerkleProof;
+    merkle_verified: boolean;
+  }> {
+    const matches: Array<{
+      block_height: number;
+      entry: LedgerEntry;
+      merkle_proof: MerkleProof;
+      merkle_verified: boolean;
+    }> = [];
+    for (const block of this.chain) {
+      for (let idx = 0; idx < block.entries.length; idx++) {
+        const entry = block.entries[idx];
+        if (
+          entry.entry_type.type === 'CustodyTransfer' &&
+          entry.entry_type.data.battery_id === batteryId
+        ) {
+          const proof = block.generateMerkleProof(idx);
+          matches.push({
+            block_height: block.height,
+            entry,
+            merkle_proof: proof,
+            merkle_verified: Block.verifyMerkleProof(proof),
+          });
+        }
+      }
+    }
+    return matches;
+  }
+
+  public findEntryByBatteryId(batteryId: string): {
+    block_height: number;
+    entry: LedgerEntry;
+    merkle_proof: MerkleProof;
+    merkle_verified: boolean;
+  } | null {
+    const all = this.findAllEntriesByBatteryId(batteryId);
+    return all.length > 0 ? all[0] : null;
+  }
+
   public verifyIntegrity(): void {
     if (this.chain.length === 0) {
       throw CellTraceError.ledgerIntegrity('empty chain');
     }
+    const genesis = this.chain[0];
+    const expectedGenesisMerkle = createHash('sha256')
+      .update('celltrace-genesis')
+      .digest('hex');
+    if (
+      genesis.height !== 0 ||
+      genesis.previous_block_hash !== '0'.repeat(64) ||
+      genesis.entries.length !== 0 ||
+      genesis.merkle_root !== expectedGenesisMerkle
+    ) {
+      throw CellTraceError.ledgerIntegrity('invalid genesis block');
+    }
+
+    let expectedEntryIndex = 0;
+    const seenNoncesCheck = new Set<string>();
+
     for (let i = 1; i < this.chain.length; i++) {
       const prev = this.chain[i - 1];
       const curr = this.chain[i];
+      if (curr.height !== i) {
+        throw CellTraceError.ledgerIntegrity(`block height mismatch at index ${i}`);
+      }
       if (curr.previous_block_hash !== prev.hash()) {
         throw CellTraceError.ledgerIntegrity(`block ${i} previous hash mismatch`);
       }
@@ -247,14 +413,50 @@ export class Ledger {
       }
       for (let j = 0; j < curr.entries.length; j++) {
         const entry = curr.entries[j];
-        if (entry.entry_type.type === 'CustodyTransfer') {
-          entry.entry_type.data.verify();
+        if (entry.index !== expectedEntryIndex) {
+          throw CellTraceError.ledgerIntegrity(
+            `entry index continuity broken at block ${i} entry ${j}`
+          );
         }
+        expectedEntryIndex++;
+
+        if (entry.entry_type.type === 'CustodyTransfer') {
+          const proof = entry.entry_type.data;
+          proof.verify();
+          if (entry.data_hash !== proof.hash()) {
+            throw CellTraceError.ledgerIntegrity(
+              `custody data_hash mismatch at block ${i} entry ${j}`
+            );
+          }
+          if (proof.nonce) {
+            if (seenNoncesCheck.has(proof.nonce)) {
+              throw CellTraceError.ledgerIntegrity(
+                `duplicate nonce detected at block ${i} entry ${j}`
+              );
+            }
+            seenNoncesCheck.add(proof.nonce);
+          }
+        } else if (entry.entry_type.type === 'ManifestRecord') {
+          const manifest = entry.entry_type.data;
+          manifest.verifyAll();
+          if (entry.data_hash !== manifest.hash()) {
+            throw CellTraceError.ledgerIntegrity(
+              `manifest data_hash mismatch at block ${i} entry ${j}`
+            );
+          }
+        }
+
         if (j > 0) {
           const prevEntry = curr.entries[j - 1];
           if (entry.previous_hash !== prevEntry.hash()) {
             throw CellTraceError.ledgerIntegrity(
               `entry chain broken at block ${i} entry ${j}`
+            );
+          }
+        } else {
+          if (entry.previous_hash !== prev.hash()) {
+            throw CellTraceError.ledgerIntegrity(
+              `cross-block entry link broken at block ${i}`
             );
           }
         }
@@ -276,6 +478,8 @@ export class Ledger {
   public toJSON() {
     return {
       network_id: this.network_id,
+      architecture_note:
+        'Single-node simulated permissioned ledger (Hyperledger Besu IBFT/QBFT target in production).',
       height: this.height(),
       entry_count: this.entryCount(),
       latest_hash: this.latestBlockHash(),

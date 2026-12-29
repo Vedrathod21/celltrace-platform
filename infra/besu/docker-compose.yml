@@ -1,0 +1,88 @@
+# External deployment blueprint: 4-validator Hyperledger Besu QBFT cluster.
+# Requires Docker with generated validator keys and RLP extraData in qbft-genesis.json.
+# Do NOT expose P2P or unauthenticated admin/debug RPC ports to the public internet.
+
+services:
+  besu-validator-1:
+    image: hyperledger/besu:24.12.2
+    container_name: celltrace-besu-v1
+    restart: unless-stopped
+    command:
+      - --data-path=/var/lib/besu
+      - --genesis-file=/etc/besu/qbft-genesis.json
+      - --node-private-key-file=/etc/besu/keys/node1/key
+      - --rpc-http-enabled=true
+      - --rpc-http-host=0.0.0.0
+      - --rpc-http-port=8545
+      - --rpc-http-api=ETH,NET,QBFT
+      - --host-allowlist=localhost,127.0.0.1,besu-validator-1
+      - --min-gas-price=0
+    volumes:
+      - besu-v1-data:/var/lib/besu
+      - ./qbft-genesis.json:/etc/besu/qbft-genesis.json:ro
+      - ./keys/node1:/etc/besu/keys/node1:ro
+    ports:
+      - "127.0.0.1:8545:8545"
+    networks:
+      - celltrace-besu
+
+  besu-validator-2:
+    image: hyperledger/besu:24.12.2
+    container_name: celltrace-besu-v2
+    restart: unless-stopped
+    command:
+      - --data-path=/var/lib/besu
+      - --genesis-file=/etc/besu/qbft-genesis.json
+      - --node-private-key-file=/etc/besu/keys/node2/key
+      - --bootnodes=${BESU_BOOTNODE_ENODE:?Set BESU_BOOTNODE_ENODE}
+      - --min-gas-price=0
+    volumes:
+      - besu-v2-data:/var/lib/besu
+      - ./qbft-genesis.json:/etc/besu/qbft-genesis.json:ro
+      - ./keys/node2:/etc/besu/keys/node2:ro
+    networks:
+      - celltrace-besu
+
+  besu-validator-3:
+    image: hyperledger/besu:24.12.2
+    container_name: celltrace-besu-v3
+    restart: unless-stopped
+    command:
+      - --data-path=/var/lib/besu
+      - --genesis-file=/etc/besu/qbft-genesis.json
+      - --node-private-key-file=/etc/besu/keys/node3/key
+      - --bootnodes=${BESU_BOOTNODE_ENODE:?Set BESU_BOOTNODE_ENODE}
+      - --min-gas-price=0
+    volumes:
+      - besu-v3-data:/var/lib/besu
+      - ./qbft-genesis.json:/etc/besu/qbft-genesis.json:ro
+      - ./keys/node3:/etc/besu/keys/node3:ro
+    networks:
+      - celltrace-besu
+
+  besu-validator-4:
+    image: hyperledger/besu:24.12.2
+    container_name: celltrace-besu-v4
+    restart: unless-stopped
+    command:
+      - --data-path=/var/lib/besu
+      - --genesis-file=/etc/besu/qbft-genesis.json
+      - --node-private-key-file=/etc/besu/keys/node4/key
+      - --bootnodes=${BESU_BOOTNODE_ENODE:?Set BESU_BOOTNODE_ENODE}
+      - --min-gas-price=0
+    volumes:
+      - besu-v4-data:/var/lib/besu
+      - ./qbft-genesis.json:/etc/besu/qbft-genesis.json:ro
+      - ./keys/node4:/etc/besu/keys/node4:ro
+    networks:
+      - celltrace-besu
+
+volumes:
+  besu-v1-data:
+  besu-v2-data:
+  besu-v3-data:
+  besu-v4-data:
+
+networks:
+  celltrace-besu:
+    driver: bridge

@@ -55,15 +55,17 @@ export function classifyTransport(
     federal = HazardClass.NonHazardous;
   }
 
+  const normOrigin = origin.trim().toUpperCase();
+  const normDest = dest.trim().toUpperCase();
+
   const originClass = federal;
+  const stricterStates = new Set(['CA', 'NY', 'WA']);
   const destClass =
-    dest === 'CA' || dest === 'NY'
-      ? federal === HazardClass.Class9
-        ? HazardClass.HazardousWaste
-        : federal
+    stricterStates.has(normDest) && federal === HazardClass.Class9
+      ? HazardClass.HazardousWaste
       : federal;
 
-  const isInterstate = origin !== dest;
+  const isInterstate = normOrigin !== normDest;
   const specialProvisions = isInterstate
     ? ['Interstate transport', '49 CFR 173.185 compliance required']
     : ['Intrastate'];
@@ -76,8 +78,8 @@ export function classifyTransport(
 
   return {
     battery_id: batteryId,
-    origin_state: origin,
-    destination_state: dest,
+    origin_state: normOrigin,
+    destination_state: normDest,
     federal_class: federal,
     federal_class_label: formatHazardClass(federal),
     origin_state_class: originClass,

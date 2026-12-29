@@ -1,0 +1,30 @@
+{
+  "enclave_name": "celltrace-custody-signer",
+  "spec_version": "1.0.0",
+  "runtime": "aws-nitro-enclaves",
+  "status": "external_deployment_config",
+  "resources": {
+    "cpu_count": 2,
+    "memory_mib": 2048,
+    "debug_mode": false
+  },
+  "communication": {
+    "transport": "af_vsock",
+    "port": 5000,
+    "parent_proxy_required": true
+  },
+  "attestation": {
+    "algorithm": "COSE_Sign1 (ES384) chained to AWS Nitro Enclaves Root CA",
+    "required_pcrs": {
+      "PCR0": "REPLACE_WITH_96_HEX_SHA384_IMAGE_MEASUREMENT_FROM_NITRO_CLI",
+      "PCR1": "REPLACE_WITH_96_HEX_SHA384_KERNEL_MEASUREMENT",
+      "PCR2": "REPLACE_WITH_96_HEX_SHA384_APP_MEASUREMENT"
+    },
+    "kms_key_policy_condition": "kms:RecipientAttestation:PCR0"
+  },
+  "isolated_assets": [
+    "Custodian Ed25519 signing private key (ephemeral RAM only, KMS-decrypted after attestation)",
+    "Private BMS SoH/resistance/cycle witness values during Groth16 proof generation",
+    "Replay-protection nonce window synchronized with parent ledger gateway"
+  ]
+}

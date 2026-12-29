@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import type { TransportClassificationData } from './classification.ts';
-import { CustodyProof, type CustodyProofData } from './crypto.ts';
+import { canonicalFrame, CustodyProof, type CustodyProofData } from './crypto.ts';
 import { CellTraceError } from './error.ts';
 import { ZkProof, type ZkProofData } from './zk.ts';
 
@@ -46,8 +46,9 @@ export class TransportManifest {
     destination: string
   ) {
     const ts = Math.floor(Date.now() / 1000) >>> 0;
+    const entropy = randomBytes(2).toString('hex').toUpperCase();
     const idNum = Math.imul(ts, 0x9e3779b9) >>> 0;
-    this.manifest_id = `CT-${idNum.toString(16).toUpperCase().padStart(8, '0')}`;
+    this.manifest_id = `CT-${idNum.toString(16).toUpperCase().padStart(8, '0')}-${entropy}`;
     this.created_at = new Date().toISOString();
     this.shipper = shipper;
     this.carrier = carrier;
@@ -70,28 +71,53 @@ export class TransportManifest {
   }
 
   public hash(): string {
-    const hasher = createHash('sha256');
-    hasher.update(this.manifest_id, 'utf8');
-    hasher.update(this.shipper, 'utf8');
-    hasher.update(this.carrier, 'utf8');
-    hasher.update(this.origin, 'utf8');
-    hasher.update(this.destination, 'utf8');
-    for (const s of this.battery_serials) {
-      hasher.update(s, 'utf8');
+    const fields: Array<string | Buffer> = [
+      'celltrace-manifest-v2',
+      this.manifest_id,
+      this.shipper,
+      this.carrier,
+      this.origin,
+      this.destination,
+      this.status,
+      String(this.battery_serials.length),
+    ];
+    for (let i = 0; i < this.battery_serials.length; i++) {
+      fields.push(this.battery_serials[i]);
+      const cls = this.classifications[i];
+      fields.push(
+        cls
+          ? `${cls.federal_class}|${cls.origin_state_class}|${cls.dest_state_class}|${cls.requires_zk_proof ? 1 : 0}`
+          : ''
+      );
+      const custody = this.custody_proofs[i];
+      fields.push(custody ? custody.hash() : '');
+      const zk = this.zk_proofs[i];
+      fields.push(zk ? `${zk.commitment}|${zk.proof_hex}` : '');
     }
-    return hasher.digest('hex');
+    return createHash('sha256').update(canonicalFrame(fields)).digest('hex');
   }
 
   public verifyAll(): boolean {
-    for (const proof of this.custody_proofs) {
-      proof.verify();
-    }
-    const bid = this.battery_serials[0] ?? '';
-    for (const zk of this.zk_proofs) {
-      zk.verify(bid);
-    }
     if (this.custody_proofs.length !== this.battery_serials.length) {
       throw CellTraceError.invalidManifest('custody proof count mismatch');
+    }
+    if (
+      this.zk_proofs.length > 0 &&
+      this.zk_proofs.length !== this.battery_serials.length
+    ) {
+      throw CellTraceError.invalidManifest('ZK proof count mismatch');
+    }
+    const seen = new Set<string>();
+    for (let i = 0; i < this.battery_serials.length; i++) {
+      const serial = this.battery_serials[i];
+      if (seen.has(serial)) {
+        throw CellTraceError.invalidManifest(`duplicate battery serial ${serial}`);
+      }
+      seen.add(serial);
+      this.custody_proofs[i].verify();
+      if (this.zk_proofs[i]) {
+        this.zk_proofs[i].verify(serial);
+      }
     }
     this.status = ManifestStatus.Verified;
     return true;

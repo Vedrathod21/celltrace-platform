@@ -1,0 +1,22 @@
+# External deployment blueprint: AWS Nitro Enclave image isolating Ed25519 custody signing
+# keys and private ZK-SNARK witness generation from the host OS.
+# Build with: nitro-cli build-enclave --docker-uri celltrace-enclave:latest --output-file celltrace.eif
+
+FROM node:22-alpine AS builder
+WORKDIR /enclave
+COPY package.json package-lock.json* ./
+RUN npm ci --omit=dev
+COPY tsconfig.json ./
+COPY src/core ./src/core
+
+FROM node:22-alpine AS runtime
+RUN addgroup -S enclave && adduser -S enclave -G enclave
+WORKDIR /enclave
+COPY --from=builder /enclave/node_modules ./node_modules
+COPY --from=builder /enclave/src/core ./src/core
+USER enclave
+
+# In production Nitro Enclaves, replace host TCP with a vsock listener bound to CID/port 5000
+# and load KMS-wrapped signing keys only after passing PCR0/PCR1/PCR2 attestation policies.
+ENV NODE_ENV=production
+ENTRYPOINT ["node", "--experimental-strip-types", "-e", "console.log('CellTrace Nitro Enclave runtime blueprint ready for vsock harness integration')"]

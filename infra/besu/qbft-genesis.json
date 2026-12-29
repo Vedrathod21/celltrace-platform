@@ -1,0 +1,33 @@
+{
+  "config": {
+    "chainId": 13370,
+    "homesteadBlock": 0,
+    "eip150Block": 0,
+    "eip155Block": 0,
+    "eip158Block": 0,
+    "byzantiumBlock": 0,
+    "constantinopleBlock": 0,
+    "petersburgBlock": 0,
+    "istanbulBlock": 0,
+    "berlinBlock": 0,
+    "londonBlock": 0,
+    "qbft": {
+      "blockperiodseconds": 2,
+      "epochlength": 30000,
+      "requesttimeoutseconds": 4
+    }
+  },
+  "nonce": "0x0",
+  "timestamp": "0x0",
+  "extraData": "REPLACE_WITH_RLP_ENCODED_4_VALIDATOR_ADDRESSES_VIA_BESU_OPERATOR_GENERATE_BLOCKCHAIN_CONFIG",
+  "gasLimit": "0x1fffffffffffff",
+  "difficulty": "0x1",
+  "mixHash": "0x63746963616c2062797a616e74696e65206661756c7420746f6c6572616e6365",
+  "coinbase": "0x0000000000000000000000000000000000000000",
+  "alloc": {
+    "0x0000000000000000000000000000000000000001": {
+      "comment": "Placeholder genesis account; replace with provisioned Besu operator/validator addresses before launch.",
+      "balance": "0x0"
+    }
+  }
+}
